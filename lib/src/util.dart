@@ -7,6 +7,8 @@ import 'models.dart';
 
 // EMVCo / PromptPay constants.
 const String kAid = 'A000000677010111'; // PromptPay Application ID (tag 29-00)
+const String kBillAid =
+    'A000000677010112'; // Bill Payment Application ID (tag 30-00)
 const String kCurrencyThb = '764'; // ISO 4217 THB
 const String kCountryTh = 'TH';
 
@@ -14,9 +16,11 @@ const String kCountryTh = 'TH';
 const String tagFormat = '00';
 const String tagInitMethod = '01';
 const String tagMerchantPromptPay = '29';
+const String tagBillPayment = '30';
 const String tagCurrency = '53';
 const String tagAmount = '54';
 const String tagCountry = '58';
+const String tagAdditional = '62';
 const String tagCrc = '63';
 
 // Tag 29 sub-tags.
@@ -24,6 +28,67 @@ const String subAid = '00';
 const String subMobile = '01';
 const String subNationalId = '02';
 const String subEWallet = '03';
+
+// Tag 30 (Bill Payment) sub-tags.
+const String subBillAid = '00';
+const String subBillerId = '01';
+const String subRef1 = '02';
+const String subRef2 = '03';
+
+/// One parsed EMVCo TLV field. Library-internal; shared by the decoders.
+class Tlv {
+  /// Creates a TLV holding [tag] and its [value].
+  const Tlv(this.tag, this.value);
+
+  /// The 2-digit tag.
+  final String tag;
+
+  /// The field value.
+  final String value;
+}
+
+/// Walks an EMVCo TLV string from index 0 to its end, returning the fields in
+/// order. Every slice is bounds-checked so malformed input throws a
+/// [PromptPayException] (never a RangeError). [where] names the context for
+/// error messages (e.g. the top level or tag 29).
+List<Tlv> walkTlv(String s, String where) {
+  final out = <Tlv>[];
+  var i = 0;
+  final n = s.length;
+  while (i < n) {
+    // Need at least tag(2) + len(2) before the value.
+    if (i + 4 > n) {
+      throw PromptPayException(
+        'thai_promptpay: truncated TLV header in $where',
+        s,
+        i,
+      );
+    }
+    final tag = s.substring(i, i + 2);
+    final lenStr = s.substring(i + 2, i + 4);
+    if (!isAllDigits(tag) || !isAllDigits(lenStr)) {
+      throw PromptPayException(
+        'thai_promptpay: non-numeric TLV tag/length in $where',
+        s,
+        i,
+      );
+    }
+    final len = int.parse(lenStr);
+    final valStart = i + 4;
+    final valEnd = valStart + len;
+    if (valEnd > n) {
+      throw PromptPayException(
+        'thai_promptpay: TLV length overruns string in $where',
+        s,
+        i,
+      );
+    }
+    final value = s.substring(valStart, valEnd);
+    out.add(Tlv(tag, value));
+    i = valEnd;
+  }
+  return out;
+}
 
 /// True iff [s] is non-empty and all ASCII digits.
 bool isAllDigits(String s) {

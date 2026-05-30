@@ -3,6 +3,7 @@
 /// validation. Render the resulting string with any QR package.
 library;
 
+export 'src/bill.dart';
 export 'src/crc.dart';
 export 'src/decode.dart';
 export 'src/encode.dart';

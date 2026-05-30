@@ -23,6 +23,27 @@ void main() {
   // Non-throwing: returns null on a bad payload / CRC mismatch.
   print(tryDecodePromptPay('not a promptpay qr')); // null
 
+  // ── Bill Payment (EMVCo tag 30) ──────────────────────────────────────────
+  // The QR on invoices/utilities/tax forms: a Biller ID + Ref1/Ref2 (+amount).
+  final bill = encodeBillPayment(
+    billerId: '010553609264101',
+    ref1: '000002201649894',
+    ref2: 'INV0001',
+    amountSatang: 25075, // 250.75 baht
+  );
+  print(bill);
+  final b = decodeBillPayment(bill);
+  print('bill ${b.billerId} ref1=${b.ref1} ref2=${b.ref2} '
+      '${b.amountSatang} satang dynamic=${b.isDynamic}');
+
+  // decodeAny → a sealed union; the switch is exhaustive over both kinds.
+  switch (decodeAny(bill)) {
+    case PromptPayPayload p2:
+      print('personal: ${p2.target}');
+    case BillPaymentPayload b2:
+      print('bill payment to biller ${b2.billerId}');
+  }
+
   // CRC-16/CCITT-FALSE is exported too.
   print(crc16ccitt('123456789').toRadixString(16)); // 29b1
 }

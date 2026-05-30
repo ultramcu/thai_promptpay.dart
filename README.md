@@ -71,14 +71,52 @@ tryDecodePromptPay('not a promptpay qr'); // null
 implements `FormatException`) on any malformed payload, CRC mismatch, or unknown
 proxy. `tryDecodePromptPay` returns `null` instead.
 
+## Bill Payment (EMVCo tag 30)
+
+Besides the personal transfer above (tag 29), this package also builds and parses
+**Bill Payment** QR codes — the ones printed on Thai invoices/utilities/tax forms.
+They pay a registered **Biller ID** with **Ref1 / Ref2** reference numbers:
+
+```dart
+// Encode a bill-payment QR (biller + Ref1, optional Ref2 + amount):
+encodeBillPayment(
+  billerId: '010553609264101',   // 13- or 15-digit Biller ID (Tax ID [+ suffix])
+  ref1: '000002201649894',
+  ref2: 'INV0001',               // optional
+  amountSatang: 25075,           // optional → 250.75 baht, one-time "dynamic" QR
+);
+
+// Decode it back:
+final b = decodeBillPayment(payload);
+b.billerId; b.ref1; b.ref2; b.amountSatang; b.isDynamic;
+
+tryDecodeBillPayment('bad'); // null instead of throwing
+```
+
+Don't know which kind a payload is? `decodeAny` returns a **sealed union** so the
+`switch` is exhaustive:
+
+```dart
+switch (decodeAny(payload)) {
+  case PromptPayPayload p:    print('personal → ${p.target}');
+  case BillPaymentPayload b:  print('bill → ${b.billerId} / ${b.ref1}');
+}
+```
+
+`decodePromptPay` stays personal-only (it throws on a tag-30 payload). The
+bill-payment output is verified **byte-for-byte** against the community references
+[maythiwat/promptparse](https://github.com/maythiwat/promptparse) and
+[mrwan2546/promptparse-go](https://github.com/mrwan2546/promptparse-go).
+
 ## Notes
 
 - **Money** is handled in integer **satang** end to end (`amountSatang`). Pair it
   with [`thainum`](https://pub.dev/packages/thainum) if you want the baht text.
 - **Validation:** mobile numbers are normalized/validated, National IDs are
   checked with the 13-digit MOD-11 checksum, e-Wallet IDs are length-checked.
-- **Scope:** personal PromptPay (EMVCo tag 29) — mobile / National ID / e-Wallet.
-  Bill-Payment (tag 30) is not included yet.
+- **Scope:** personal PromptPay (EMVCo tag 29) — mobile / National ID / e-Wallet
+  — **and** Bill Payment (tag 30). The tag-62 additional-data block (Ref3) is
+  tolerated on decode but not generated.
 - `crc16ccitt(String)` (CRC-16/CCITT-FALSE) is exported for convenience.
 
 ## License

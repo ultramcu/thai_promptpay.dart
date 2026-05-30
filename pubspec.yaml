@@ -1,8 +1,9 @@
 name: thai_promptpay
 description: >-
   Pure-Dart PromptPay (Thai EMVCo QR) toolkit: build and parse the QR payload
-  for mobile, National ID / Tax ID and e-Wallet, with amount and CRC validation.
-version: 0.1.0
+  for mobile, National ID / Tax ID, e-Wallet and Bill Payment, with amount and
+  CRC validation.
+version: 0.2.0
 repository: https://github.com/ultramcu/thai_promptpay.dart
 homepage: https://github.com/ultramcu/thai_promptpay.dart
 issue_tracker: https://github.com/ultramcu/thai_promptpay.dart/issues

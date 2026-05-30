@@ -2,56 +2,6 @@ import 'crc.dart';
 import 'models.dart';
 import 'util.dart';
 
-/// One parsed EMVCo TLV field.
-class _Tlv {
-  const _Tlv(this.tag, this.value);
-  final String tag;
-  final String value;
-}
-
-/// Walks an EMVCo TLV string from index 0 to its end, returning the fields in
-/// order. Every slice is bounds-checked so malformed input throws a
-/// [PromptPayException] (never a RangeError). [where] names the context for
-/// error messages (e.g. the top level or tag 29).
-List<_Tlv> _walkTlv(String s, String where) {
-  final out = <_Tlv>[];
-  var i = 0;
-  final n = s.length;
-  while (i < n) {
-    // Need at least tag(2) + len(2) before the value.
-    if (i + 4 > n) {
-      throw PromptPayException(
-        'thai_promptpay: truncated TLV header in $where',
-        s,
-        i,
-      );
-    }
-    final tag = s.substring(i, i + 2);
-    final lenStr = s.substring(i + 2, i + 4);
-    if (!isAllDigits(tag) || !isAllDigits(lenStr)) {
-      throw PromptPayException(
-        'thai_promptpay: non-numeric TLV tag/length in $where',
-        s,
-        i,
-      );
-    }
-    final len = int.parse(lenStr);
-    final valStart = i + 4;
-    final valEnd = valStart + len;
-    if (valEnd > n) {
-      throw PromptPayException(
-        'thai_promptpay: TLV length overruns string in $where',
-        s,
-        i,
-      );
-    }
-    final value = s.substring(valStart, valEnd);
-    out.add(_Tlv(tag, value));
-    i = valEnd;
-  }
-  return out;
-}
-
 /// Parses a PromptPay (EMVCo) QR payload string into a [PromptPayPayload],
 /// verifying the CRC. Throws [PromptPayException] on a malformed payload or a
 /// CRC mismatch. See SPEC.md.
@@ -93,11 +43,12 @@ PromptPayPayload decodePromptPay(String payload) {
   }
 
   // --- Top-level TLV walk ---------------------------------------------------
-  final fields = _walkTlv(payload, 'payload');
+  final fields = walkTlv(payload, 'payload');
 
   String? initMethod;
   String? merchant29;
   String? amountStr;
+  var sawBillPayment = false;
   var sawCrc = false;
   for (final f in fields) {
     switch (f.tag) {
@@ -112,6 +63,9 @@ PromptPayPayload decodePromptPay(String payload) {
           );
         }
         merchant29 = f.value;
+        break;
+      case tagBillPayment:
+        sawBillPayment = true;
         break;
       case tagAmount:
         amountStr = f.value;
@@ -133,6 +87,13 @@ PromptPayPayload decodePromptPay(String payload) {
     );
   }
   if (merchant29 == null) {
+    if (sawBillPayment) {
+      throw PromptPayException(
+        'thai_promptpay: this is a Bill Payment QR (tag 30); '
+        'use decodeBillPayment/decodeAny',
+        payload,
+      );
+    }
     throw PromptPayException(
       'thai_promptpay: missing PromptPay merchant tag 29',
       payload,
@@ -169,7 +130,7 @@ PromptPayPayload decodePromptPay(String payload) {
 /// Decodes a tag-29 nested TLV value into a [PromptPayTarget]. Validates the
 /// AID and requires exactly one of mobile(01)/nationalId(02)/eWallet(03).
 PromptPayTarget _decodeMerchant(String value, String source) {
-  final subs = _walkTlv(value, 'tag 29');
+  final subs = walkTlv(value, 'tag 29');
 
   String? aid;
   PromptPayTarget? target;
