@@ -44,6 +44,24 @@ void main() {
       print('bill payment to biller ${b2.billerId}');
   }
 
+  // ── Slip Verify (Mini-QR) ────────────────────────────────────────────────
+  // The small QR on a transfer *slip* (a receipt-verification code, decoded
+  // offline). It is its own sealed SlipData type, not a payable QR.
+  final slip = decodeSlip(
+    '004100060000010103014022000111222233344ABCD125102TH910417DF',
+  );
+  switch (slip) {
+    case BankSlip s:
+      print('slip from ${s.bank?.nameEn} (${s.sendingBankCode}) '
+          'ref=${s.transRef} country=${s.countryCode}');
+    // slip from Siam Commercial Bank (014) ref=00111222233344ABCD12 country=TH
+    case TrueMoneySlip s:
+      print('truemoney ${s.eventType} ${s.transactionId} ${s.date}');
+  }
+  // Non-throwing variant + direct bank lookup:
+  print(tryDecodeSlip('not a slip')); // null
+  print(thaiBankByCode('002')?.nameTh); // ธนาคารกรุงเทพ
+
   // CRC-16/CCITT-FALSE is exported too.
   print(crc16ccitt('123456789').toRadixString(16)); // 29b1
 }

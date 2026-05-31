@@ -108,6 +108,46 @@ bill-payment output is verified **byte-for-byte** against the community referenc
 [maythiwat/promptparse](https://github.com/maythiwat/promptparse) and
 [mrwan2546/promptparse-go](https://github.com/mrwan2546/promptparse-go).
 
+## Slip Verify (Mini-QR)
+
+The small QR printed on a Thai transfer **slip** is *not* a payable QR — it is a
+**receipt-verification** code (Slip Verify Mini-QR). This package decodes it
+**offline** (no bank API call) into its own sealed `SlipData` type:
+
+```dart
+import 'package:thai_promptpay/thai_promptpay.dart';
+
+// A bank slip:
+final slip = decodeSlip(
+  '004100060000010103014022000111222233344ABCD125102TH910417DF',
+);
+switch (slip) {
+  case BankSlip s:
+    s.sendingBankCode;  // '014'
+    s.bank?.nameEn;     // 'Siam Commercial Bank'
+    s.bank?.nameTh;     // 'ธนาคารไทยพาณิชย์'
+    s.transRef;         // '00111222233344ABCD12'
+    s.countryCode;      // 'TH'
+  case TrueMoneySlip s:
+    s.eventType;        // e.g. 'P2P'
+    s.transactionId;
+    s.date;             // 'DDMMYYYY'
+}
+
+// Non-throwing variant — returns null on a bad payload / CRC mismatch:
+tryDecodeSlip('not a slip qr'); // null
+```
+
+`decodeSlip` verifies the CRC and throws a `PromptPayException` on a malformed
+payload or CRC mismatch; an **unknown** bank code never throws (`bank` is simply
+`null`). Look up a bank code directly with
+`thaiBankByCode('014')` → `ThaiBank?`.
+
+The slip TLV structure and test vectors are ported from
+[maythiwat/promptparse](https://github.com/maythiwat/promptparse) (MIT) and
+cross-checked with SCB's mini-QR documentation — see
+[NOTICE.md](NOTICE.md).
+
 ## Notes
 
 - **Money** is handled in integer **satang** end to end (`amountSatang`). Pair it
